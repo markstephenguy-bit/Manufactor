@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UserSecretsId>dotnet-ManuFactor.CronJobs-334f680c-2a5c-485e-b306-6d13e52d4ae4</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MediatR" Version="14.2.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ManuFactor.Contracts\ManuFactor.Contracts.csproj" />
+    <ProjectReference Include="..\ManuFactor.Adapters\ManuFactor.Adapters.csproj" />
+    <ProjectReference Include="..\ManuFactor.Components\ManuFactor.Components.csproj" />
+  </ItemGroup>
+
+</Project>

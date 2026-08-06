@@ -1,0 +1,59 @@
+# ManuFactor backing services - third-party software only; the three ManuFactor
+# deployables (WebApp/IIS, CronEtl, CronJobs) run on Windows, never in here.
+# Dev box: docker compose up -d    EC2 later: same file, same command.
+#
+# Copy .env.example to .env first (.env is gitignored).
+
+name: manufactor
+
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: manufactor-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: manufactor
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d manufactor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    # ltree (Catalog, ADR rev 72) is a built-in extension: CREATE EXTENSION ltree;
+    # per database - no special image needed. bytea (Storage) needs nothing.
+
+  # ---------------------------------------------------------------------------
+  # The rest of the target stack, per the workbook's Technologies/Endpoints tabs.
+  # Each stays commented until its build phase arrives - visible on purpose so the
+  # full footprint is versioned from day one.
+  # ---------------------------------------------------------------------------
+
+  # clickhouse:            # Analytics - Data Lakes (ADR-009)
+  #   image: clickhouse/clickhouse-server:latest
+
+  # timescaledb:           # Analytics - Historian (ADR-009); separate instance, not an extension on the main postgres
+  #   image: timescale/timescaledb:latest-pg17
+
+  # superset:              # Analytics - BI views only; never reduces a Component's data-collection build (rule 20)
+  #   image: apache/superset:latest
+
+  # ntfy:                  # Notification port terminus (ADR rev 67/75)
+  #   image: binwiederhier/ntfy:latest
+
+  # moodle:                # Training - Moodle-in-Docker (Phase D); read-adapter via Web Services API, not direct DB
+  #   image: bitnami/moodle:latest
+
+  # tika:                  # Documents.OCR - Tesseract-based, CPU-only (session 014); Phase A1
+  #   image: apache/tika:latest-full
+
+  # ollama:                # Intelligence stack (ADR-012) - open-webui-ultimate-stack; Phase A1+
+  #   image: ollama/ollama:latest
+
+volumes:
+  postgres-data:

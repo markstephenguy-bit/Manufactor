@@ -1,0 +1,14 @@
+@using ManuFactor.Contracts.Kernel
+@inject IEnumerable<IComponentModule> Modules
+
+<MudNavMenu>
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+    @* Nav is built from discovered IComponentModules (ADR rev 52) - never hand-edited per Component. *@
+    @foreach (var module in Modules.OrderBy(m => m.ComponentName))
+    {
+        foreach (var entry in module.NavEntries)
+        {
+            <MudNavLink Href="@entry.Href" Match="NavLinkMatch.Prefix">@entry.Label</MudNavLink>
+        }
+    }
+</MudNavMenu>

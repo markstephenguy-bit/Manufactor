@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="ManuFactor.Adapters/ManuFactor.Adapters.csproj" />
+  <Project Path="ManuFactor.AppHost/ManuFactor.AppHost.csproj" />
+  <Project Path="ManuFactor.ArchitectureTests/ManuFactor.ArchitectureTests.csproj" />
+  <Project Path="ManuFactor.Components/ManuFactor.Components.csproj" />
+  <Project Path="ManuFactor.Contracts/ManuFactor.Contracts.csproj" />
+  <Project Path="ManuFactor.CronEtl/ManuFactor.CronEtl.csproj" />
+  <Project Path="ManuFactor.CronJobs/ManuFactor.CronJobs.csproj" />
+  <Project Path="ManuFactor.ServiceDefaults/ManuFactor.ServiceDefaults.csproj" />
+  <Project Path="ManuFactor.WebApp/ManuFactor.WebApp.csproj" />
+</Solution>
