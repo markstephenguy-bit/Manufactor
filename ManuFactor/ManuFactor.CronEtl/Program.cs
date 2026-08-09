@@ -1,3 +1,6 @@
+using ManuFactor.Adapters;
+using FreeMediator;
+
 namespace ManuFactor.CronEtl;
 
 public class Program
@@ -11,10 +14,12 @@ public class Program
         builder.Services.AddWindowsService();
 
         // MediatR: same in-process dispatch seam as the WebApp (ADR rev 49).
-        builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
+        builder.Services.AddMediator(cfg => cfg.RegisterServicesFromAssemblies(
             typeof(ManuFactor.Contracts.Kernel.IComponentModule).Assembly,
             typeof(ManuFactor.Adapters.Handlers.Storage.StoreDocumentHandler).Assembly,
             typeof(ManuFactor.Components.LtvForms.LtvFormsModule).Assembly));
+        // Pipeline behaviors (validation, logging - Phase 0.3, M2) register here.
+        builder.Services.AddManuFactorAdapters(builder.Configuration);
         builder.Services.AddHostedService<Worker>();
 
         var host = builder.Build();

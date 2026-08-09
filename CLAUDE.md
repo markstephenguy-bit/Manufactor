@@ -6,7 +6,7 @@ architecture database; this repo is where code gets built against it.
 
 ## Read first, every session, in this order
 
-1. `E:\projects\ManuFactor-arch\.claude\COLLABORATION-RULES.md` — all 30 rules,
+1. `E:\projects\ManuFactor-arch\.claude\COLLABORATION-RULES.md` — all 31 rules,
    in full, not skimmed. Apply proactively from message one (rule 24).
 2. `DEV-PLAN.md` (this repo, root) — the milestone outline (M0-M8, LTV Forms
    first) and the standing architecture-as-we-go protocol. This is what to do next.
@@ -54,7 +54,8 @@ dialogs, forms — never hand-roll what it ships.
 markers + IComponentModule), Adapters (wrappers by technology class + Port
 handlers), Components (single project, namespace-per-Component, 13 active),
 ArchitectureTests (NetArchTest fitness suite). AppHost/ServiceDefaults are
-dormant Aspire projects — unused, leave them alone. MediatR is the in-process
+dormant Aspire projects — unused, leave them alone. FreeMediator (was MediatR
+until session 026, rev 125 — MediatR's licensing went commercial) is the in-process
 dispatch seam; there is no API Host and no HTTP boundary between deployables.
 
 ## Working discipline

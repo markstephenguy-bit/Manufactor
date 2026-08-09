@@ -101,31 +101,110 @@ follows the same loop:
       never the session's own call (seed rule).
 
 ### M1 — Identity at the boundary (build_order 0.2)
-- [ ] `Microsoft.AspNetCore.Authentication.Negotiate` in WebApp — Windows Auth
+- [x] `Microsoft.AspNetCore.Authentication.Negotiate` in WebApp — Windows Auth
       works on Kestrel on a domain-joined dev box; IIS comes at EC2 publish time.
-- [ ] Guest Profile fallback (ADR-003): unauthenticated → Guest identity with
-      effectively empty grant set, not a block page.
-- [ ] Done-when: authenticated request carries the correct identity;
-      unauthenticated request loads Guest.
+      Done: `GuestFallbackMiddleware` (WebApp/Identity/) explicitly authenticates
+      against the Negotiate scheme and substitutes Guest when it can't resolve
+      an identity.
+- [x] Guest Profile fallback (ADR-003): unauthenticated → Guest identity, real
+      starting capabilities (LtvForms + Afal, rev 122 — not empty, see M7),
+      not a block page. **Anonymous access is allowed outright, nowhere in the
+      app forces a login challenge** (Mark direct, session 026) — this is
+      simpler than the framework's own documented "require auth everywhere,
+      re-execute as anonymous on failure" pattern, and deliberately so.
+      Consequence, confirmed acceptable: nothing currently forces the browser
+      to attempt Windows Auth, so no request resolves a real identity
+      automatically today — that path (an explicit sign-in trigger, matching
+      the "validate via Windows login to switch" trust model) is separate,
+      later work, not part of M1.
+- [ ] **Trust model (Mark direct, session 026):** Windows Auth's answer is
+      trusted outright, every visit — no re-verification per request. Once
+      trusted, the Windows username is the lookup key for the Profile row
+      created at M3 (that row *is* their identity in the app). No in-app
+      "switch user" feature exists or is needed — the only way to load a
+      different profile is logging into Windows as that person. Safe because
+      the Profile holds no secrets, just role/basic info.
+- [x] Done-when: unauthenticated request loads Guest, with real (if limited)
+      capabilities, never a block page — verified in-browser and via a real
+      Windows-credentialed request. Nav currently shows all 13 Components for
+      Guest since per-Component grant-gating doesn't exist yet — expected at
+      this stage, enforced starting M7, not a defect.
 
-### M2 — Dispatch pipeline behaviors (build_order 0.3)
-- [ ] MediatR `IPipelineBehavior`s: validation (FluentValidation via
+### M2 — Dispatch pipeline behaviors (build_order 0.3) — DONE (rev 124, dispatch library swapped rev 125)
+- [x] FreeMediator (was MediatR — see flag below, resolved rev 125) `IPipelineBehavior`s: validation (FluentValidation via
       ValidationWrapper) and logging — the cross-cutting seam rev 49 adopted
-      the pattern for.
-- [ ] Done-when: a Command with a failing validator short-circuits with a clean
-      error; every dispatch logs.
+      the pattern for. `LoggingBehavior` registered outermost (Adapters/Pipeline,
+      no Wrapper - Observability is platform-ambient), `ValidationWrapper`
+      (Adapters/Wrappers/InProcessEngine) closest to the handler. Both register
+      inside `AddManuFactorAdapters()` (Adapters), never referenced by name from
+      a deployable's `Program.cs` — caught and fixed a real
+      `WebApp_is_binding_only` fitness-test violation from the first attempt,
+      which wired them directly in WebApp.
+- [x] Done-when: a Command with a failing validator short-circuits with a clean
+      error; every dispatch logs. Verified via a temporary runtime dispatch
+      test (removed after confirming) — an invalid `StoreDocumentCommand`
+      threw a clean FluentValidation error before reaching the handler; a
+      valid one passed through to the Phase-0.4 handler stub. Both logged.
+- [x] **Resolved (rev 125):** MediatR (Lucky Penny Software) required a paid
+      license in production. Swapped for FreeMediator (steffenskov/FreeMediator,
+      FOSS) across Contracts/Adapters/all three deployables — Mark's pick from
+      a shortlist (Wolverine, Mediator by martinothamar, FreeMediator, LiteBus).
+      Not a perfect drop-in as claimed: `AddMediatR` → `AddMediator`,
+      `IPipelineBehavior<TRequest,TResponse>` needs `TRequest : FreeMediator.
+      Internals.IBaseRequest` (stricter than MediatR's bare `notnull`), no
+      split contracts-only package, `Microsoft.Extensions.Logging.Abstractions`
+      needed an explicit reference in Adapters (was transitive via MediatR).
+      Re-verified identical runtime behavior after the swap.
 
-### M3 — Data + Storage go real (build_order 0.4)
-- [ ] NpgsqlWrapper becomes real: EF Core DbContext (or NpgsqlDataSource)
-      inside it, per M0's decisions.
-- [ ] `storage.documents` table (bytea + filename + content-type + timestamps);
-      `StoreDocumentHandler`/`GetDocumentHandler` get real bodies.
-- [ ] Data root: minimal proof table + Command/Query pair (real shapes replace
-      the `IDataPort` marker).
-- [ ] Done-when: both roots callable end-to-end in-process via MediatR, identity
+### M3 — Data + Storage go real (build_order 0.4) — DONE (rev 126)
+- [x] NpgsqlWrapper becomes real, as `ManuFactorDbContext` (Adapters/Wrappers/
+      RelationalData) — the DbContext itself is the wrapper, no separate class
+      needed around it. Single normalized schema (rev 110), not per-Component.
+- [x] First migration (`InitialCreate`) enables extensions itself:
+      `migrationBuilder.Sql("CREATE EXTENSION IF NOT EXISTS ltree;")` and the
+      same for `vector`, in `Up()` — verified applying cleanly against the
+      real dev database, not just the Docker init script.
+- [x] `documents` table (bytea + filename + content-type + timestamps + a
+      normalized `CreatedByProfileId` FK, added per Mark's "normalize where
+      possible" — not in the original spec, avoids a duplicated identity
+      string); `StoreDocumentHandler`/`GetDocumentHandler` have real bodies.
+      **Known gap, flagged end of session 026 (rev 128), not yet built:**
+      the Documents mechanism also needs to support reference links (a URL/
+      path to content living elsewhere) as first-class alongside a physically
+      stored document — "a linked document is as good as a stored document."
+      `Content` is currently required/non-nullable with no link field; this
+      table/contract needs a follow-up migration before that's real. See M4.
+- [x] Data root: `data_port_proof` table + `CreateDataProofNoteCommand`/
+      `ListDataProofNotesQuery` (deliberately throwaway, real shapes arrive
+      per-Component starting M5) — also FK'd to `profiles`.
+- [x] **Profile table** — `profiles` (WindowsUsername unique, Role enum
+      defaulting Guest, DisplayName/Email/Department nullable pending LDAP
+      enrichment). `ProfileResolutionMiddleware` (WebApp/Identity/) wires this
+      to M1: only a real (non-Guest) resolved identity triggers
+      `ResolveProfileCommand` — Guest never gets a row, stays purely in-memory.
+- [x] **LDAP enrichment on first sight only, via a service account.**
+      `DirectoryServicesWrapper` is real — binds with `LdapOptions` (config
+      section `Ldap`), best-effort (failure returns nulls, never blocks
+      Profile creation). Real service-account credential now in user-secrets
+      for all three deployables (appsettings.json holds only stub placeholders
+      — a real credential briefly landed there mid-session via a direct file
+      edit, caught before any commit, moved to user-secrets, reverted). Real
+      bind attempt failed with "server unavailable" — network-reachability
+      from this session's sandboxed environment to `dcbpict02.bpnet.gapac.com`,
+      not a code or credential defect; the failure path itself (catch, log,
+      continue with nulls) worked exactly as designed.
+- [x] Done-when: both roots callable end-to-end in-process via FreeMediator, identity
       flowing from M1.
 
 ### M4 — End-to-end proof (build_order 0.5)
+- [ ] **Before building the round-trip page: resolve the linked-document
+      gap flagged at session 026 close (rev 128).** Documents must support
+      reference links (URL/path to content living elsewhere) as first-class
+      alongside a physically stored document, not just bytea. Needs a real,
+      narrow answer for what a "reference link" concretely points at
+      (network share path? URL to another system? SharePoint link?) - ask
+      Mark, don't guess - then a follow-up migration: `Content` becomes
+      nullable, a link field is added, something distinguishes the two.
 - [ ] One WebApp page: authenticated user stores a document, retrieves it,
       round-trip result rendered. Zero Component-specific code.
 - [ ] Done-when: round-trip succeeds → Phase A can begin.
@@ -156,9 +235,15 @@ follows the same loop:
       log its collection.
 
 ### M7 — Permissions + notification
-- [ ] Identity.Permissions via DirectoryServicesWrapper. **Blocked-input: real
-      AD group name for Site Safety Manager (Data Gathering #4) — Mark supplies.**
-      Until then: config-based grant mapping as a stated stopgap.
+- [ ] Identity.Permissions is app-owned, not AD-group-based (rev 116/117 —
+      corrected mid-M1 discussion, session 026). A person's role/tier
+      (Guest/Normal User/Power User/Admin) lives in ManuFactor's own profile
+      record (created at M3, see M3 note) and is admin-assigned inside the
+      app. No external system consulted, nothing blocked on Mark.
+- [ ] **Guest's real starting capability set (rev 122, Mark direct): LtvForms
+      and Afal** — not an empty grant set. This is what module-page gating
+      enforces below; more Components may be added to Guest's set later,
+      Mark's call each time.
 - [ ] `docker compose up -d ntfy` (uncomment service) — Notification port goes
       real: SSM approval-pending notification (mechanism already confirmed,
       #28 closed). Result semantic is "queued," not "delivered" (rev 49).
